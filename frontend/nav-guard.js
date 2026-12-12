@@ -1,4 +1,4 @@
-/* 移动端误触返回拦截：拦截侧滑返回/浏览器返回，停留在当前页面 */
+/* 移动端误触返回拦截：安卓边缘手势拦截 + History 哨兵，持续阻止返回/退出 */
 (() => {
   'use strict';
 
@@ -10,14 +10,17 @@
     return value && typeof value === 'object' ? value : {};
   }
 
-  function arm() {
+  function pushGuard() {
     const current = safeState(history.state);
-    if (current[GUARD_KEY]) return;
     try {
-      history.pushState({ ...current, [GUARD_KEY]: Date.now() }, '');
+      history.pushState({ ...current, [GUARD_KEY]: Date.now(), seq: (current.seq || 0) + 1 }, '');
     } catch (_) {
-      /* 少数环境不允许 pushState，仍保留 CSS 侧滑抑制 */
+      /* 少数环境不允许 pushState，仍保留触摸层拦截 */
     }
+  }
+
+  function arm(force) {
+    if (force || !safeState(history.state)[GUARD_KEY]) pushGuard();
   }
 
   function installStyles() {
@@ -25,7 +28,8 @@
     const style = document.createElement('style');
     style.id = 'nav-guard-style';
     style.textContent = `
-      html, body { overscroll-behavior-x: none; }
+      html, body { overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+      [data-nav-guard-scroll] { touch-action: auto !important; }
       #nav-guard-toast {
         position: fixed;
         left: 50%;
@@ -69,12 +73,62 @@
     hintTimer = setTimeout(() => toast.classList.remove('show'), 2000);
   }
 
+  const EDGE = 28;
+  let touch = null;
+  let bouncing = false;
+
+  function markHorizontalScroller(target) {
+    let el = target;
+    while (el && el !== document.body) {
+      const style = getComputedStyle(el);
+      if (/auto|scroll/.test(style.overflowX) && el.scrollWidth > el.clientWidth) {
+        el.setAttribute('data-nav-guard-scroll', '1');
+        return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { touch = null; return; }
+    const t = e.touches[0];
+    touch = {
+      x: t.clientX,
+      y: t.clientY,
+      blocked: false,
+      scrollable: markHorizontalScroller(e.target),
+    };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!touch || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - touch.x;
+    const dy = t.clientY - touch.y;
+    if (!touch.blocked && !touch.scrollable &&
+        (touch.x <= EDGE || touch.x >= window.innerWidth - EDGE) &&
+        Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      touch.blocked = true;
+      if (e.cancelable) e.preventDefault();
+      arm(true);
+      notify();
+    }
+  }, { passive: false });
+
+  ['touchend', 'touchcancel'].forEach(type =>
+    document.addEventListener(type, () => { touch = null; }, { passive: true }));
+
   installStyles();
   arm();
 
   window.addEventListener('popstate', () => {
     installStyles();
-    arm();
+    if (bouncing) { bouncing = false; return; }
     notify();
+    bouncing = true;
+    try { history.go(1); } catch (_) { /* 无前进记录时忽略 */ }
+    pushGuard();
+    setTimeout(() => { bouncing = false; }, 300);
   });
 })();
