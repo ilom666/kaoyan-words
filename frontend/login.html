@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>登录 · 刷单词</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root { --bg:#eef0f6; --panel:#fff; --ink:#1b1f2e; --muted:#6a7186; --line:#e4e7f0; --brand:#f0556e; --brand-2:#ff8a9b; --ok:#22a06b; --bad:#e25555; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#11131a; --panel:#1c1f2a; --ink:#eceef6; --muted:#9aa2b8; --line:#2a2f40; --brand:#ff6b83; --brand-2:#ff93a5; --ok:#43c98f; --bad:#f07373; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px 16px; color:var(--ink); font-family:-apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;
+    background:radial-gradient(900px 420px at 80% -10%, color-mix(in srgb,var(--brand) 16%,transparent), transparent), var(--bg); }
+  .card { width:100%; max-width:400px; background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:30px 28px; box-shadow:0 14px 44px rgba(35,45,90,.12); }
+  .logo { text-align:center; font-size:24px; font-weight:800; letter-spacing:.4px; margin-bottom:4px; }
+  .sub { text-align:center; color:var(--muted); font-size:13px; margin-bottom:22px; }
+  .tabs { display:flex; gap:6px; background:color-mix(in srgb,var(--bg) 70%,transparent); padding:5px; border-radius:12px; margin-bottom:20px; }
+  .tabs button { flex:1; border:0; border-radius:9px; padding:9px 0; background:transparent; color:var(--muted); font-size:14px; font-weight:700; cursor:pointer; }
+  .tabs button.active { background:var(--panel); color:var(--brand); box-shadow:0 2px 10px rgba(35,45,90,.10); }
+  label { display:block; font-size:13px; font-weight:700; margin:0 0 7px; }
+  input { width:100%; height:44px; border:1px solid var(--line); border-radius:11px; padding:0 13px; font-size:15px; color:var(--ink); background:var(--bg); outline:none; margin-bottom:16px; }
+  input:focus { border-color:var(--brand); box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 14%,transparent); }
+  .submit { width:100%; height:46px; border:0; border-radius:12px; color:#fff; font-size:15px; font-weight:800; cursor:pointer; background:linear-gradient(120deg,var(--brand),var(--brand-2)); box-shadow:0 6px 18px color-mix(in srgb,var(--brand) 32%,transparent); }
+  .submit:disabled { opacity:.55; cursor:not-allowed; }
+  .msg { min-height:20px; margin:14px 0 0; text-align:center; font-size:13px; line-height:1.5; }
+  .msg.error { color:var(--bad); } .msg.ok { color:var(--ok); }
+  .hint { margin:16px 0 0; padding-top:15px; border-top:1px dashed var(--line); color:var(--muted); font-size:12px; line-height:1.6; text-align:center; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">📖 刷单词</div>
+  <div class="sub">请先登录以访问词库</div>
+  <div class="tabs">
+    <button id="tab-login" class="active" type="button">登录</button>
+    <button id="tab-register" type="button">注册</button>
+  </div>
+
+  <form id="form-login">
+    <label for="login-username">用户名</label>
+    <input id="login-username" name="username" autocomplete="username" placeholder="请输入用户名" required>
+    <label for="login-password">密码</label>
+    <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+    <button class="submit" type="submit">登 录</button>
+  </form>
+
+  <form id="form-register" hidden>
+    <label for="reg-username">用户名</label>
+    <input id="reg-username" name="username" autocomplete="username" placeholder="3~32 位字母、数字、_ . -" required>
+    <label for="reg-password">密码</label>
+    <input id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位" required>
+    <label for="reg-password2">确认密码</label>
+    <input id="reg-password2" name="password2" type="password" autocomplete="new-password" placeholder="再次输入密码" required>
+    <button class="submit" type="submit">提交注册申请</button>
+  </form>
+
+  <p id="msg" class="msg"></p>
+  <p class="hint">新注册的账号默认为「待授权」，需管理员批准后才能登录；未获授权时只能停留在本页面。</p>
+</div>
+<script src="nav-guard.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const msg = $('#msg');
+function show(text, type) { msg.textContent = text; msg.className = 'msg ' + (type || ''); }
+function setTab(tab) {
+  $('#tab-login').classList.toggle('active', tab === 'login');
+  $('#tab-register').classList.toggle('active', tab === 'register');
+  $('#form-login').hidden = tab !== 'login';
+  $('#form-register').hidden = tab !== 'register';
+  show('');
+}
+$('#tab-login').addEventListener('click', () => setTab('login'));
+$('#tab-register').addEventListener('click', () => setTab('register'));
+
+async function post(url, body) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { status: res.status, data: await res.json() };
+}
+$('#form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  show('正在登录…', '');
+  try {
+    const { data } = await post('/api/auth/login', {
+      username: $('#login-username').value.trim(), password: $('#login-password').value
+    });
+    if (data.ok) { show('登录成功，正在跳转…', 'ok'); location.replace('/'); }
+    else show(data.error || '登录失败', 'error');
+  } catch (err) { show('网络异常，请稍后重试', 'error'); }
+  finally { btn.disabled = false; }
+});
+$('#form-register').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const password = $('#reg-password').value;
+  if (password !== $('#reg-password2').value) { show('两次输入的密码不一致', 'error'); return; }
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  try {
+    const { data } = await post('/api/auth/register', {
+      username: $('#reg-username').value.trim(), password: password
+    });
+    if (data.ok) {
+      show(data.message + '，请切换回登录页。', 'ok');
+      e.target.reset();
+    } else show(data.error || '注册失败', 'error');
+  } catch (err) { show('网络异常，请稍后重试', 'error'); }
+  finally { btn.disabled = false; }
+});
+fetch('/api/auth/session', { cache: 'no-store' })
+  .then(r => r.json())
+  .then(d => { if (d.authenticated) location.replace('/'); })
+  .catch(() => {});
+</script>
+</body>
+</html>

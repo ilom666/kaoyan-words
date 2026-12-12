@@ -68,6 +68,7 @@ body {
 .nav-btn:hover { background: var(--brand-soft); color: var(--brand); }
 .nav-btn.active { background: linear-gradient(120deg, var(--brand), var(--brand-2)); color: #fff; box-shadow: 0 3px 12px color-mix(in srgb, var(--brand) 35%, transparent); }
 .top-actions { display: flex; gap: 6px; align-items: center; }
+.auth-user { font-size: 12px; font-weight: 700; color: var(--brand); white-space: nowrap; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .save-hint { font-size: 12px; color: var(--ok); opacity: 0; transition: opacity .3s; }
 .save-hint.show { opacity: 1; }
 .io-menu { position: relative; flex-shrink: 0; }

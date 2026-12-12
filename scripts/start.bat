@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-cd /d "%~dp0"
+cd /d "%~dp0.."
 title 刷单词
 
 set "PYEXE="
@@ -28,6 +28,6 @@ if not defined PYEXE (
 )
 
 echo 正在启动服务...
-start "" http://localhost:8765
+start "" http://localhost:8765/login.html
 "%PYEXE%" server.py 8765
 pause

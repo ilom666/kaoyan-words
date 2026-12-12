@@ -1,6 +1,6 @@
 #!/bin/bash
 # 通用 Linux 启动脚本：检测 python3，没有就按发行版自动安装，然后启动服务
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 PY=python3
 
@@ -30,5 +30,5 @@ if ! command -v "$PY" >/dev/null 2>&1; then
 fi
 
 echo "使用 $($PY --version 2>&1) 启动服务..."
-(sleep 1 && (command -v open >/dev/null 2>&1 && open "http://localhost:8765" || xdg-open "http://localhost:8765")) >/dev/null 2>&1 &
+(sleep 1 && (command -v open >/dev/null 2>&1 && open "http://localhost:8765/login.html" || xdg-open "http://localhost:8765/login.html")) >/dev/null 2>&1 &
 "$PY" server.py 8765

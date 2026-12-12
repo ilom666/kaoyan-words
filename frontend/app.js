@@ -236,6 +236,61 @@ function buildLessons() {
   }
 }
 
+/* ---------- 本地增量更新：避免每次修改都重新下载整库 ---------- */
+function applyLocalPatch(id, patch) {
+  const w = S.byId.get(id);
+  if (!w) return false;
+  const oldKey = lessonKey(w);
+  Object.assign(w, patch);
+  const newKey = lessonKey(w);
+  if (newKey !== oldKey) {
+    // 跨课移动：与服务端 renumber_seq 保持一致，本地重排两课序号（无需重下整库）
+    const newMax = S.words.reduce((m, x) => (x !== w && lessonKey(x) === newKey) ? Math.max(m, x.seq || 0) : m, 0);
+    w.seq = newMax + 1;
+    const from = S.words.findIndex(x => x.id === id);
+    if (from >= 0) S.words.splice(from, 1);
+    let last = -1;
+    for (let i = 0; i < S.words.length; i++) if (lessonKey(S.words[i]) === newKey) last = i;
+    S.words.splice(last + 1, 0, w);
+    for (const key of [oldKey, newKey]) {
+      let seq = 0;
+      for (const x of S.words) if (lessonKey(x) === key) x.seq = ++seq;
+    }
+  } else {
+    const i = S.words.findIndex(x => x.id === id);
+    if (i >= 0) S.words[i] = w;
+  }
+  buildLessons();
+  syncQueueWords();
+  return true;
+}
+function localAddWord(patch, afterId, r) {
+  const w = { ...patch, id: r.id, seq: r.seq };
+  let idx = S.words.length;
+  if (afterId) {
+    const i = S.words.findIndex(x => x.id === afterId);
+    if (i >= 0) idx = i + 1;
+  }
+  S.words.splice(idx, 0, w);
+  S.byId.set(w.id, w);
+  const key = lessonKey(w);
+  let seq = 0;
+  for (const x of S.words) if (lessonKey(x) === key) x.seq = ++seq;
+  buildLessons();
+  syncQueueWords();
+}
+function localDeleteWord(id) {
+  const w = S.byId.get(id);
+  if (!w) return;
+  const key = lessonKey(w);
+  S.byId.delete(id);
+  S.words = S.words.filter(x => x.id !== id);
+  let seq = 0;
+  for (const x of S.words) if (lessonKey(x) === key) x.seq = ++seq;
+  buildLessons();
+  syncQueueWords();
+}
+
 /* ---------- API ---------- */
 async function apiSave(changes) {
   const res = await fetch('/api/save', {
@@ -352,8 +407,8 @@ async function fetchYoudao(word) {
 }
 
 /* 只补空字段, 不覆盖用户已填写内容 */
-async function autoFillEmpty(patch) {
-  if (!patch.word) return patch;
+async function autoFillEmpty(patch, skip = false) {
+  if (skip || !patch.word) return patch;
   if (patch.phonetic && patch.phonetic_uk && patch.meaning) return patch;
   const j = await fetchYoudao(patch.word);
   if (!j) return patch;
@@ -865,11 +920,11 @@ async function submitQuickEdit() {
     lesson: parseInt($('#q-lesson').value) || '',
   };
   try {
-    patch = await autoFillEmpty(patch);
     const id = w.id;
+    const onlyClass = ['word', 'phonetic', 'phonetic_uk', 'meaning'].every(k => patch[k] === (w[k] || ''));
+    patch = await autoFillEmpty(patch, onlyClass);
     await apiSave([{ id, patch }]);
-    await loadWords();
-    syncQueueWords();
+    if (!applyLocalPatch(id, patch)) await loadWords();
     renderCard({ skipSpeak: true });
     closeQuickEdit();
     toast('已保存修改 ✓');
@@ -949,15 +1004,16 @@ async function submitEdit() {
     part: parseInt($('#f-part').value) || '',
   };
   try {
-    patch = await autoFillEmpty(patch);
+    const orig = S.editingId ? S.byId.get(S.editingId) : null;
+    const onlyClass = !!orig && ['word', 'phonetic', 'phonetic_uk', 'meaning'].every(k => patch[k] === (orig[k] || ''));
+    patch = await autoFillEmpty(patch, onlyClass);
     if (S.editingId) {
-      await apiSave([{ id: S.editingId, patch }]);
-      await loadWords();
-      syncQueueWords();
+      const id = S.editingId;
+      await apiSave([{ id, patch }]);
+      if (!applyLocalPatch(id, patch)) await loadWords();
     } else {
       const r = await apiAdd({ ...patch, after: S.editingAfterId });
-      await loadWords();
-      syncQueueWords();
+      localAddWord(patch, S.editingAfterId, r);
       S.mg.selectedId = r.id;
       toast(`已新增词条 #${r.id} · 本课第 ${r.seq} 个`);
     }
@@ -973,8 +1029,7 @@ async function deleteCurrent() {
   if (!confirm(`确定删除词条 "${S.byId.get(S.editingId)?.word}"？`)) return;
   const deletedId = S.editingId;
   await apiDelete(deletedId);
-  await loadWords();
-  syncQueueWords();
+  localDeleteWord(deletedId);
   $('#modal-mask').hidden = true;
   toast('已删除');
   renderManage(); renderHome();

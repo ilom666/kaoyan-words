@@ -1,6 +1,6 @@
 # DeepSeek API 接入说明
 
-本项目「AI 阅读理解」功能用 DeepSeek 生成一篇由已学单词组成的英文短文、逐段中文翻译和阅读理解题。接入无需任何前端依赖，全部通过本机 `server.py` 代理完成。
+本项目「AI 阅读理解」功能用 DeepSeek 生成一篇由已学单词组成的英文短文、逐段中文翻译和阅读理解题。接入无需任何前端依赖，全部通过后端 `backend/server.py` 代理完成（启动入口是根目录 `server.py`）。
 
 > **重要**：API Key 属于个人凭据，本仓库不含也不接受任何真实 Key。请勿把 Key 提交到 Git、写进词库或贴到公开 issue 中。
 
@@ -33,7 +33,7 @@ $env:DEEPSEEK_API_KEY="你的Key"; python server.py
 
 进入「小游戏 → AI 阅读理解 → DeepSeek API Key（可选）」，展开后填入 Key。勾选「记住到本机浏览器」会把它存在该浏览器的 `localStorage`（键名 `shuacidan_ai_key`），下次自动带出；不勾选则只在本次页面会话使用。
 
-两种方式都可以：界面填写的 Key 优先于环境变量。Key 随请求体发到本机 `server.py`，**只用于向 DeepSeek 发起一次请求，不写入词库、SQLite 或任何本地文件，也不会随仓库上传**。本项目其余数据（进度、文章等）都已迁到服务端 SQLite，API Key 是唯一保留在浏览器 `localStorage` 的例外。
+两种方式都可以：界面填写的 Key 优先于环境变量。Key 随请求体发到本机后端 `backend/server.py`，**只用于向 DeepSeek 发起一次请求，不写入词库、SQLite 或仓库文件，也不会随仓库上传**；勾选「记住到本机浏览器」时，仅保存在浏览器 `localStorage`。本项目其余数据（进度、文章等）都已迁到服务端 SQLite，API Key 是唯一保留在浏览器 `localStorage` 的例外。
 
 ## 三、可选环境变量
 
@@ -48,9 +48,9 @@ $env:DEEPSEEK_API_KEY="你的Key"; python server.py
 
 ```text
 用户点「✨ 生成阅读」
-  → app/reading.js 收集主题/长度/题数 + 已学单词(最多 300 个) + Key
-  → POST /api/ai/reading  (本机 server.py)
-  → server.py 组装 system/user prompt，附 Authorization: Bearer <Key>
+  → frontend/reading.js 收集主题/长度/题数 + 已学单词(最多 300 个) + Key
+  → POST /api/ai/reading  (后端 backend/server.py)
+  → backend/server.py 组装 system/user prompt，附 Authorization: Bearer <Key>
   → https://api.deepseek.com/chat/completions  (response_format=json_object)
   → 解析返回 JSON，校验并规范化为 paragraphs / questions
   → 前端渲染文章、逐段翻译、题目，并自动保存到服务端 SQLite
@@ -64,7 +64,7 @@ $env:DEEPSEEK_API_KEY="你的Key"; python server.py
 
 - 生成一篇约消耗数千 token，按 DeepSeek 官方计费，请自行关注余额。
 - 发给模型的只有你选范围内的**已学单词列表**（单词 + 简短释义）和你填的主题，不含学习进度、收藏或其他个人信息。
-- Key 不经浏览器直连 DeepSeek（避免 CORS，也避免前端暴露），统一由本机服务端代理转发。
+- Key 不会从浏览器直连 DeepSeek（避免 CORS），而是发给本机服务端再由服务端代理转发；若在界面输入，前端页面会短暂持有该 Key。
 
 ## 六、常见问题
 

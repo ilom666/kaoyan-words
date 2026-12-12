@@ -54,7 +54,8 @@ python3 server.py
 看到如下输出即启动成功：
 
 ```text
-✓ 刷单词服务已启动: http://localhost:8765
+✓ 刷单词服务已启动: http://localhost:8765/login.html
+  管理员账号: root（密码来自 WORDS_ADMIN_PASSWORD 或内置默认值）
   按 Ctrl+C 停止
 ```
 
@@ -65,10 +66,10 @@ python3 server.py
 用手机浏览器访问：
 
 ```text
-http://127.0.0.1:8765
+http://127.0.0.1:8765/login.html
 ```
 
-Termux 与浏览器同属一个网络命名空间，`127.0.0.1` 可直接访问。之后就可以像在电脑上一样刷词、编辑词库、统计等。
+Termux 与浏览器同属一个网络命名空间，`127.0.0.1` 可直接访问。打开后会要求登录，默认管理员为 `root`（默认密码 `admin123`，可用环境变量 `WORDS_ADMIN_PASSWORD` 修改）；注册账号需要管理员授权后才能进入。之后就可以像在电脑上一样刷词、编辑词库、统计等。
 
 **停止服务**：回到 Termux 按 `Ctrl+C`，或另开一个 Termux 会话执行 `pkill -f "server.py"`。
 
@@ -102,7 +103,7 @@ chmod +x ~/.termux/boot/start-words
 
 ```bash
 cd ~/kaoyan-words
-python3 export_db.py
+python3 scripts/export_db.py
 git add data/words.db
 git commit -m "更新词库"
 git push
@@ -117,6 +118,6 @@ git push
 | `python3: not found` | 未安装 Python，执行 `pkg install -y python`。 |
 | `http://127.0.0.1:8765` 打不开 | 服务未启动或端口被占用；看 Termux 输出，或改端口 `python3 server.py 9999` 后访问对应端口。 |
 | 打不开 GitHub / `git clone` 失败 | 网络问题或仓库地址变更；可改用第 3 节「方式 B」手动复制项目。 |
-| 其他设备无法用手机 IP 访问 | 服务默认只监听 `127.0.0.1`（仅本机可访问），这是设计如此；如需局域网共享需自行修改 `server.py` 的监听地址。 |
+| 其他设备无法用手机 IP 访问 | 服务默认监听 `0.0.0.0`（同一 WiFi 下可访问）；请确认手机 IP、端口 `8765` 与防火墙设置。若只需本机访问，可设置 `WORDS_HOST=127.0.0.1`。 |
 | 锁屏后服务停止 | 电池优化；加白名单并执行 `termux-wake-lock`。 |
 | 启动报数据库错误 | 删除 `data/app.db` 后重启，会从 `data/words.db` 重新生成（注意：个人进度会丢失，先确认无需保留）。 |

@@ -25,7 +25,7 @@
 }
 ```
 
-解析实现位于 `server.py` 的 `youdao_lookup(word)`：
+解析实现位于 `backend/server.py` 的 `youdao_lookup(word)`：
 
 1. 依次读取 `ec`、`simple` 下的 `word[0]`；
 2. `usphone` → 美音，`ukphone` → 英音，统一补成 `/.../` 格式；
@@ -35,13 +35,13 @@
 
 ## 三、三层调用链
 
-### 1. 服务端代理（`server.py`）
+### 1. 服务端代理（`backend/server.py`）
 
 - `youdao_lookup(word)`：唯一的解析实现，供代理接口与批量脚本**共用同一份逻辑**；
 - `GET /api/youdao?q=<单词>`：调用上述函数并返回 JSON；
 - 请求带 `User-Agent: Mozilla/5.0`，超时 8 秒；异常返回 `{ok:false, error}`。
 
-### 2. 前端浏览器（`app/app.js`）
+### 2. 前端浏览器（`frontend/app.js`）
 
 - `fetchYoudao(word)`：`fetch('/api/youdao?q=...')`，失败返回 `null`；
 - `autoFillEmpty(patch)`：保存词条时自动调用，**只填空字段**——`phonetic`（美音）、`phonetic_uk`（英音）、`meaning`；三者都已填则直接跳过，不发起请求；
@@ -66,6 +66,6 @@
 |---|---|
 | 查询返回 `ok:false` | 单词拼写可能有误，或为生僻词 / 屈折形式；在编辑弹窗人工填写并核对 |
 | 发音无声 | 确认网络可用；`dictvoice` 需联网 |
-| 补全接口报连接错误 | 确认 `server.py` 已启动、端口为 8765 |
-| 换端口后补全失效 | 修改 `app/app.js` 中接口地址，与 `server.py` 启动端口保持一致 |
+| 补全接口报连接错误 | 确认服务已启动（根目录 `server.py`）、端口为 8765 |
+| 换端口后补全失效 | 前端使用同源相对路径 `/api/youdao`，无需改代码；确认浏览器访问的是新端口，且后端服务已重启 |
 | 想排查词库质量 | 在「词库管理」中逐条核对可疑词头并修正 |

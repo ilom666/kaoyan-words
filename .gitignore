@@ -6,6 +6,8 @@
 
 # SQLite 本地运行库（含学习进度/收藏/设置，不入库）；随仓库发布的是纯净词库 data/words.db
 data/app.db
+data/app.db-shm
+data/app.db-wal
 data/app.db.bak.*
 data/words.export.json
 data/*.db.tmp

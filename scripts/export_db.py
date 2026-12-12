@@ -4,13 +4,13 @@
 纯净词库只含 words（词库）与 meta（来源）表，state 置空，
 不含学习进度、收藏、设置、游戏记录、阅读文章等个人状态，可安全提交到仓库。
 
-用法: python3 export_db.py [输出文件]   默认输出 data/words.db
+用法: python3 scripts/export_db.py [输出文件]   默认输出 data/words.db
 """
 import os
 import sqlite3
 import sys
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, 'data')
 SRC = os.path.join(DATA_DIR, 'app.db')
 DST = os.path.join(DATA_DIR, 'words.db')

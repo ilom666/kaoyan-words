@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>管理面板 · 刷单词</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root { --bg:#eef0f6; --panel:#fff; --ink:#1b1f2e; --muted:#6a7186; --line:#e4e7f0; --brand:#f0556e; --brand-2:#ff8a9b; --ok:#22a06b; --ok-soft:#e6f7ef; --bad:#e25555; --bad-soft:#fdeeee; --gold:#cf9226; --gold-soft:#faf3e2; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#11131a; --panel:#1c1f2a; --ink:#eceef6; --muted:#9aa2b8; --line:#2a2f40; --brand:#ff6b83; --brand-2:#ff93a5; --ok:#43c98f; --ok-soft:#1b2d24; --bad:#f07373; --bad-soft:#332020; --gold:#e7b25c; --gold-soft:#322a1a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:24px 16px 60px; color:var(--ink); font-family:-apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;
+    background:radial-gradient(900px 420px at 85% -10%, color-mix(in srgb,var(--brand) 12%,transparent), transparent), var(--bg); }
+  .wrap { max-width:860px; margin:0 auto; }
+  .bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+  .bar h1 { font-size:21px; margin:0 auto 0 0; }
+  .btn { border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:10px; padding:8px 14px; font-size:13px; font-weight:700; cursor:pointer; }
+  .btn:hover { border-color:var(--brand); color:var(--brand); }
+  .btn.primary { border:0; color:#fff; background:linear-gradient(120deg,var(--brand),var(--brand-2)); }
+  .btn.danger:hover { border-color:var(--bad); color:var(--bad); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:22px; box-shadow:0 8px 28px rgba(35,45,90,.08); }
+  .tip { color:var(--muted); font-size:13px; line-height:1.7; margin:0 0 18px; }
+  .msg { min-height:20px; font-size:13px; color:var(--bad); margin:0 0 10px; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:11px 10px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:700; }
+  .tag { display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; }
+  .tag.admin { color:var(--brand); background:color-mix(in srgb,var(--brand) 12%,transparent); }
+  .tag.active { color:var(--ok); background:var(--ok-soft); }
+  .tag.pending { color:var(--gold); background:var(--gold-soft); }
+  .actions { display:flex; gap:6px; }
+  .actions .btn { padding:5px 10px; font-size:12px; }
+  .empty { text-align:center; color:var(--muted); padding:30px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <h1>⚙ 管理面板 · 账号授权</h1>
+    <button id="btn-refresh" class="btn" type="button">刷新</button>
+    <a class="btn" href="/">返回刷单词</a>
+    <button id="btn-logout" class="btn" type="button">退出登录</button>
+  </div>
+  <div class="panel">
+    <p class="tip">新注册账号默认「待授权」，只能停留在登录页面。点击下方「授权」后，该账号才可登录使用。取消授权会立即让该账号已登录的会话失效。管理员 root 不可被修改或删除。</p>
+    <p id="msg" class="msg"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>用户名</th><th>身份</th><th>状态</th><th>注册时间</th><th>最近登录</th><th>操作</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="nav-guard.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const msg = $('#msg');
+function show(text) { msg.textContent = text || ''; }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+function fmt(s) { return s ? String(s).replace('T', ' ').slice(0, 19) : '—'; }
+
+async function post(url, body) {
+  const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  return res.json();
+}
+async function load() {
+  try {
+    const res = await fetch('/api/auth/users', { cache:'no-store' });
+    if (res.status === 401) { location.replace('/login.html'); return; }
+    if (res.status === 403) { location.replace('/'); return; }
+    const data = await res.json();
+    if (!data.ok) { show(data.error || '加载失败'); return; }
+    $('#rows').innerHTML = data.users.map(u => {
+      const isRoot = u.role === 'admin';
+      const status = isRoot ? '<span class="tag admin">管理员</span>'
+        : u.status === 'active' ? '<span class="tag active">已授权</span>' : '<span class="tag pending">待授权</span>';
+      const actions = isRoot ? '<span style="color:var(--muted)">—</span>' : `
+        <div class="actions">
+          <button class="btn ${u.status === 'active' ? '' : 'primary'}" data-act="${u.status === 'active' ? 'pending' : 'active'}" data-user="${esc(u.username)}">${u.status === 'active' ? '取消授权' : '授权'}</button>
+          <button class="btn danger" data-act="delete" data-user="${esc(u.username)}">删除</button>
+        </div>`;
+      return `<tr><td><strong>${esc(u.username)}</strong></td><td>${isRoot ? '管理员' : '普通用户'}</td><td>${status}</td><td>${fmt(u.created_at)}</td><td>${fmt(u.last_login)}</td><td>${actions}</td></tr>`;
+    }).join('') || '<tr><td colspan="6" class="empty">暂无账号</td></tr>';
+  } catch (e) { show('网络异常，请稍后重试'); }
+}
+$('#rows').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const act = btn.dataset.act, username = btn.dataset.user;
+  if (act === 'delete' && !confirm(`确定删除账号「${username}」吗？此操作不可撤销。`)) return;
+  btn.disabled = true;
+  try {
+    const data = act === 'delete' ? await post('/api/auth/delete', { username })
+      : await post('/api/auth/approve', { username, approve: act === 'active' });
+    if (data.ok) { show(act === 'delete' ? '账号已删除' : (act === 'active' ? '已授权，该账号现在可以登录' : '已取消授权')); await load(); }
+    else show(data.error || '操作失败');
+  } catch (err) { show('网络异常，请稍后重试'); }
+});
+$('#btn-refresh').addEventListener('click', load);
+$('#btn-logout').addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method:'POST' }).catch(() => {});
+  location.replace('/login.html');
+});
+fetch('/api/auth/session', { cache:'no-store' })
+  .then(r => r.json())
+  .then(d => { if (!d.authenticated) location.replace('/login.html'); else if (!d.admin) location.replace('/'); else load(); })
+  .catch(() => location.replace('/login.html'));
+</script>
+</body>
+</html>
