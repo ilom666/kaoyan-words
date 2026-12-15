@@ -236,6 +236,40 @@ class AuthHandlerMixin:
                     con.execute('DELETE FROM auth_sessions WHERE username=?', (username,))
                 self._json({'ok': True})
                 return
+            if path == '/api/auth/change-password':
+                user = self._current_user()
+                if not user:
+                    self._json({'ok': False, 'error': '请先登录'}, 401)
+                    return
+                old_password = str(body.get('oldPassword') or body.get('old_password') or '')
+                new_password = str(body.get('newPassword') or body.get('new_password') or '')
+                if not old_password:
+                    self._json({'ok': False, 'error': '请输入当前密码'}, 400)
+                    return
+                if len(new_password) < 6:
+                    self._json({'ok': False, 'error': '新密码至少 6 位'}, 400)
+                    return
+                if len(new_password) > 128:
+                    self._json({'ok': False, 'error': '新密码过长'}, 400)
+                    return
+                if new_password == old_password:
+                    self._json({'ok': False, 'error': '新密码不能与当前密码相同'}, 400)
+                    return
+                username = user['username']
+                with db_conn() as con:
+                    row = con.execute('SELECT password_hash FROM auth_users WHERE username=?', (username,)).fetchone()
+                    if not row or not verify_password(old_password, row['password_hash']):
+                        self._json({'ok': False, 'error': '当前密码不正确'}, 400)
+                        return
+                    con.execute('UPDATE auth_users SET password_hash=? WHERE username=?',
+                                (hash_password(new_password), username))
+                    # 保留当前设备登录态，其他设备上的旧会话立即失效
+                    token = self._cookie_token()
+                    cur_hash = hashlib.sha256(token.encode('utf-8')).hexdigest() if token else ''
+                    con.execute('DELETE FROM auth_sessions WHERE username=? AND token_hash != ?',
+                                (username, cur_hash))
+                self._json({'ok': True, 'message': '密码修改成功'})
+                return
             self._json({'ok': False, 'error': 'unknown endpoint'}, 404)
         except Exception as e:
             self._json({'ok': False, 'error': str(e)[:200]}, 500)

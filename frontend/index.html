@@ -3,76 +3,172 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>刷单词 · 词库练习</title>
+<title>刷单词 · 每日学习进阶仪表盘</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f0556e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="刷单词">
+<link rel="stylesheet" href="css/style.css?v=20261216c">
+<link rel="stylesheet" href="css/feed.css?v=20261216c">
+<link rel="stylesheet" href="css/dashboard.css?v=20261216c">
 </head>
 <body>
 <div id="app">
 
-  <!-- ======== 顶部导航 ======== -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand" id="nav-home">📖 刷单词</div>
-      <nav class="nav">
-        <button class="nav-btn active" data-view="home">选课</button>
-        <button class="nav-btn" data-view="game">小游戏</button>
-        <button class="nav-btn" data-view="manage">词库管理</button>
-        <button class="nav-btn" data-view="stats">统计</button>
-        <button class="nav-btn" data-view="settings">设置</button>
-      </nav>
-      <div class="top-actions">
-        <span id="auth-user" class="auth-user" title="当前账号"></span>
-        <a id="btn-admin" class="ghost-btn" href="/admin.html" hidden>⚙ 管理面板</a>
-        <button id="btn-logout" class="ghost-btn" type="button" title="退出登录">退出</button>
-        <span id="save-hint" class="save-hint"></span>
-        <div id="io-menu" class="io-menu">
-          <button id="btn-io" class="ghost-btn io-trigger" type="button" title="导入 / 导出" aria-haspopup="true" aria-expanded="false" aria-controls="io-dropdown">导入 / 导出 <span class="io-caret" aria-hidden="true">▾</span></button>
-          <div id="io-dropdown" class="io-dropdown" role="menu" hidden>
-            <div class="io-group-label">JSON · 含学习进度</div>
-            <button id="btn-export" type="button" role="menuitem" title="导出 JSON（词库 + 学习进度/收藏）">导出 JSON</button>
-            <button id="btn-import" type="button" role="menuitem" title="导入 JSON（词库 + 学习进度/收藏）">导入 JSON</button>
-            <div class="io-group-label">Excel · 仅词库</div>
-            <button id="btn-export-xlsx" type="button" role="menuitem" title="导出词库为 Excel(.xlsx)，可直接用 Excel/WPS 编辑">导出 Excel</button>
-            <button id="btn-template-xlsx" type="button" role="menuitem" title="下载 Excel 模板（表头 + 示例行）">下载模板</button>
-            <button id="btn-import-xlsx" type="button" role="menuitem" title="从 Excel(.xlsx) 导入/更新词库">导入 Excel</button>
+  <!-- ======== 左侧边栏（手机端可收起） ======== -->
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sb-logo" aria-hidden="true">📖</div>
+      <div class="sb-brand-txt">
+        <div class="sb-name">刷单词</div>
+        <div class="sb-slogan">每天进步一点点</div>
+      </div>
+    </div>
+    <nav class="side-nav" aria-label="主导航">
+      <button class="nav-btn active" data-view="home" type="button"><span class="nav-ico" aria-hidden="true">🏠</span><span class="nav-txt">学习首页</span></button>
+      <button class="nav-btn" data-view="game" type="button"><span class="nav-ico" aria-hidden="true">🎮</span><span class="nav-txt">小游戏</span></button>
+      <button class="nav-btn" data-view="manage" type="button"><span class="nav-ico" aria-hidden="true">🗂️</span><span class="nav-txt">我的词库</span></button>
+      <button class="nav-btn" data-view="stats" type="button"><span class="nav-ico" aria-hidden="true">📊</span><span class="nav-txt">学习统计</span></button>
+      <button class="nav-btn" data-view="settings" type="button"><span class="nav-ico" aria-hidden="true">⚙️</span><span class="nav-txt">设置</span></button>
+    </nav>
+    <div class="sidebar-tip" aria-hidden="true">
+      <div class="sb-mascot">🐱📖</div>
+      <div class="sb-tip-txt">加油，<br>你可以的！</div>
+    </div>
+  </aside>
+  <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+  <div class="app-main">
+    <!-- ======== 顶部栏 ======== -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button id="btn-menu" class="menu-btn" type="button" title="打开菜单" aria-label="打开菜单">☰</button>
+        <div class="brand" id="nav-home">📖 刷单词</div>
+        <div class="top-search">
+          <span class="ts-ico" aria-hidden="true">🔍</span>
+          <input id="global-search" type="search" placeholder="搜索单词或课程…" autocomplete="off">
+        </div>
+        <div class="top-actions">
+          <span id="auth-user" class="auth-user" title="当前账号"></span>
+          <a id="btn-admin" class="ghost-btn" href="/admin.html" hidden>⚙<span class="hide-sm"> 管理面板</span></a>
+          <button id="btn-logout" class="ghost-btn" type="button" title="退出登录">退出</button>
+          <span id="save-hint" class="save-hint"></span>
+          <div id="io-menu" class="io-menu">
+            <button id="btn-io" class="ghost-btn io-trigger" type="button" title="导入 / 导出" aria-haspopup="true" aria-expanded="false" aria-controls="io-dropdown">📦<span class="hide-sm"> 导入 / 导出</span> <span class="io-caret" aria-hidden="true">▾</span></button>
+            <div id="io-dropdown" class="io-dropdown" role="menu" hidden>
+              <div class="io-group-label">JSON · 含学习进度</div>
+              <button id="btn-export" type="button" role="menuitem" title="导出 JSON（词库 + 学习进度/收藏）">导出 JSON</button>
+              <button id="btn-import" type="button" role="menuitem" title="导入 JSON（词库 + 学习进度/收藏）">导入 JSON</button>
+              <div class="io-group-label">Excel · 仅词库</div>
+              <button id="btn-export-xlsx" type="button" role="menuitem" title="导出词库为 Excel(.xlsx)，可直接用 Excel/WPS 编辑">导出 Excel</button>
+              <button id="btn-template-xlsx" type="button" role="menuitem" title="下载 Excel 模板（表头 + 示例行）">下载模板</button>
+              <button id="btn-import-xlsx" type="button" role="menuitem" title="从 Excel(.xlsx) 导入/更新词库">导入 Excel</button>
+            </div>
+          </div>
+          <input type="file" id="import-file" accept=".json" hidden>
+          <input type="file" id="import-xlsx-file" accept=".xlsx" hidden>
+        </div>
+      </div>
+    </header>
+
+    <!-- ======== 首页: 学习仪表盘 ======== -->
+    <main id="view-home" class="view">
+      <section class="hero-banner">
+        <div class="hero-copy">
+          <h1 class="hero-title" id="hero-title">坚持学习，遇见更好的自己 💪</h1>
+          <p class="hero-sub" id="hero-sub">今天也要坚持背单词，每天进步一点点。</p>
+          <button id="hero-start" class="hero-btn" type="button" title="默认只刷未标记为「认识」的单词；有选中 Lesson 时在所选课程内筛选">▶ 开始刷词 →</button>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="hero-arrow ha1">↗</span>
+          <span class="hero-arrow ha2">↗</span>
+          <span class="hero-book">📖</span>
+          <div class="hero-cal">
+            <span class="hc-label">坚持</span>
+            <b id="hero-streak">1</b>
+            <span class="hc-day">天</span>
+            <span class="hc-star">⭐</span>
           </div>
         </div>
-        <input type="file" id="import-file" accept=".json" hidden>
-        <input type="file" id="import-xlsx-file" accept=".xlsx" hidden>
-      </div>
-    </div>
-  </header>
+      </section>
 
-  <!-- ======== 首页: 选择 Lesson ======== -->
-  <main id="view-home" class="view">
-    <section class="panel">
-      <div class="stats-row" id="stats-row"></div>
-      <div class="part-tabs" id="part-tabs"></div>
-      <div class="home-toolbar">
-        <h2 id="part-title">选择本次要刷的 Lesson</h2>
-        <div class="toolbar-btns">
-          <button id="sel-all" class="ghost-btn">全选</button>
-          <button id="sel-none" class="ghost-btn">清空</button>
-          <button id="sel-unk" class="ghost-btn" title="只选中包含不认识单词的课">只选有生词的课</button>
-          <button id="sel-reset" class="ghost-btn danger" title="清空所有认识/不认识记录">清空进度</button>
+      <section class="stats-row dash-stats" id="stats-row"></section>
+
+      <section class="plan-card eb-plan-card" id="plan-card" aria-label="艾宾浩斯复习计划">
+        <div class="plan-ico" aria-hidden="true">🧠</div>
+        <div class="plan-main">
+          <div class="plan-title">艾宾浩斯复习计划 <span class="plan-status" id="plan-status">进行中</span> <span class="plan-streak" id="plan-streak" hidden>🔥 连续打卡 0 天</span></div>
+          <div class="plan-desc" id="plan-desc">到期复习 0 词 · 今日已复习 0 词</div>
+          <div class="plan-chain" id="plan-chain">艾宾浩斯遗忘曲线：5分钟 → 30分钟 → 12小时 → 1天 → 2天 → 4天 → 7天 → 15天 → 30天</div>
+          <div class="plan-progress-row">
+            <div class="plan-bar"><i id="plan-bar-fill"></i></div>
+            <span class="plan-count" id="plan-count">0 / 20</span>
+            <span class="plan-extra" id="plan-extra" hidden>超额完成 🔥</span>
+          </div>
+        </div>
+        <button id="plan-start" class="primary-btn plan-btn" type="button">开始复习 →</button>
+      </section>
+
+      <section class="panel dash-panel">
+        <div class="part-tabs" id="part-tabs"></div>
+        <div class="lesson-head-row">
+          <div class="lesson-filters" id="lesson-filters" role="tablist">
+            <button type="button" class="lf-btn active" data-filter="all">全部 (<span data-count="all">0</span>)</button>
+            <button type="button" class="lf-btn" data-filter="learned">已学习 (<span data-count="learned">0</span>)</button>
+            <button type="button" class="lf-btn" data-filter="unlearned">未学习 (<span data-count="unlearned">0</span>)</button>
+          </div>
+          <div class="lesson-tools">
+            <select id="lesson-sort" title="排序方式" aria-label="排序方式">
+              <option value="progress">按进度排序</option>
+              <option value="default">按课程顺序</option>
+              <option value="words">按词数排序</option>
+            </select>
+            <div class="view-toggle" role="group" aria-label="视图切换">
+              <button id="lesson-view-grid" type="button" title="卡片视图" aria-label="卡片视图">▦</button>
+              <button id="lesson-view-list" type="button" title="列表视图" aria-label="列表视图">☰</button>
+            </div>
+          </div>
+        </div>
+        <div class="lesson-option-bar">
+          <div class="grid-options">
+            <label class="toggle"><input type="checkbox" id="opt-shuffle"> 随机顺序</label>
+            <label class="toggle"><input type="checkbox" id="opt-group-badge" title="同一编组名的词连续出现，组内保持原顺序；组间默认按编组名排序，开启「随机顺序」时只打乱组间顺序"> 按编组刷词</label>
+            <label class="toggle"><input type="checkbox" id="opt-unknown-only" title="跳过已标记“认识”的词"> 只刷不认识的</label>
+          </div>
+          <div class="toolbar-btns">
+            <button id="sel-all" class="ghost-btn">全选</button>
+            <button id="sel-none" class="ghost-btn">清空</button>
+            <button id="sel-unk" class="ghost-btn" title="只选中包含不认识单词的课">只选有生词的课</button>
+            <button id="sel-reset" class="ghost-btn danger" title="清空所有认识/不认识记录">清空进度</button>
+          </div>
+        </div>
+        <div class="home-toolbar">
+          <h2 id="part-title">选择本次要刷的 Lesson</h2>
+          <span class="grid-hint">选中课程后按 <kbd>Enter</kbd> 开始刷词</span>
+        </div>
+        <div id="lesson-grid" class="lesson-grid"></div>
+      </section>
+
+      <div class="home-dock">
+        <div class="home-start">
+          <div class="home-start-info">
+            <span class="dock-ico" aria-hidden="true">📊</span>
+            <div class="dock-txt">
+              <span class="sel-count" id="sel-count"></span>
+              <button id="btn-feed-resume" class="feed-resume-link" type="button" hidden></button>
+            </div>
+          </div>
+          <div class="home-start-btns">
+            <button id="btn-feed" class="ghost-btn feed-entry-btn" type="button" title="短视频式全屏刷词：上下滑动切换，停留时长自动判定熟悉度">🎬 沉浸刷词</button>
+            <button id="btn-start" class="primary-btn big">开始刷词 → <kbd>Enter</kbd></button>
+          </div>
         </div>
       </div>
-      <div class="grid-options">
-        <label class="toggle"><input type="checkbox" id="opt-shuffle"> 随机顺序</label>
-        <label class="toggle"><input type="checkbox" id="opt-group-badge" title="同一编组名的词连续出现，组内保持原顺序；组间默认按编组名排序，开启「随机顺序」时只打乱组间顺序"> 按编组刷词</label>
-        <label class="toggle"><input type="checkbox" id="opt-unknown-only" title="跳过已标记“认识”的词"> 只刷不认识的</label>
-        <span class="grid-hint">选中课程后按 <kbd>Enter</kbd> 开始刷词</span>
-      </div>
-      <div id="lesson-grid" class="lesson-grid"></div>
-    </section>
-    <div class="home-dock">
-      <div class="home-start">
-        <span class="sel-count" id="sel-count"></span>
-        <button id="btn-start" class="primary-btn big">开始刷词 → <kbd>Enter</kbd></button>
-      </div>
-    </div>
-  </main>
+    </main>
 
   <!-- ======== 刷词页 ======== -->
   <main id="view-study" class="view" hidden>
@@ -160,6 +256,50 @@
     <div class="study-hint">快捷键默认：空格 显示 / ←→ 翻页 / 1 认识 / 2 不认识 / E 朗读 / S 收藏 / Q 修改 · 可在「设置」中自定义</div>
   </main>
 
+  <!-- ======== 沉浸式刷词（短视频式） ======== -->
+  <main id="view-feed" class="view" hidden>
+    <div class="feed-top">
+      <button id="feed-back" class="feed-glass feed-back" type="button" title="退出沉浸刷词 (Esc)">←<span class="feed-back-txt"> 退出</span></button>
+      <div class="feed-top-center">
+        <div class="feed-top-meta">
+          <span id="feed-lesson" class="feed-lesson"></span>
+          <span id="feed-pos" class="feed-pos">0 / 0</span>
+        </div>
+        <div class="feed-progress"><i id="feed-progress-fill"></i></div>
+      </div>
+      <button id="feed-sound" class="feed-glass feed-ico-btn" type="button" title="自动发音开关" aria-label="自动发音开关">🔊</button>
+      <button id="feed-settings-btn" class="feed-glass feed-ico-btn" type="button" title="沉浸模式设置" aria-label="沉浸模式设置">⚙</button>
+    </div>
+
+    <div id="feed-stage" class="feed-stage" aria-label="单词卡片流"></div>
+
+    <div class="feed-rail" aria-label="当前单词操作">
+      <button id="feed-btn-star" class="feed-rail-btn" type="button" title="收藏 / 取消收藏 (S)"><span class="frb-ico">☆</span><span class="frb-lbl">收藏</span></button>
+      <button id="feed-btn-speak" class="feed-rail-btn" type="button" title="朗读单词 (E)"><span class="frb-ico">🔊</span><span class="frb-lbl">朗读</span></button>
+      <button id="feed-btn-calibrate" class="feed-rail-btn" type="button" title="校准熟悉度（手动标记认识 / 不认识）"><span class="frb-ico">🎯<i id="feed-fam-dot" class="fam-dot" aria-hidden="true"></i></span><span class="frb-lbl">熟悉度</span></button>
+      <button id="feed-btn-detail" class="feed-rail-btn" type="button" title="完整详情：记忆、例句、词根、短语"><span class="frb-ico">📖</span><span class="frb-lbl">详情</span></button>
+    </div>
+
+    <div id="feed-judge" class="feed-judge" role="status" aria-live="polite">
+      <span id="feed-judge-ico" class="fj-ico" aria-hidden="true"></span>
+      <span id="feed-judge-text" class="fj-text"></span>
+      <button id="feed-undo" class="fj-undo" type="button">撤销</button>
+    </div>
+
+    <div class="feed-hint-bar">
+      <span id="feed-hint" class="feed-hint-pill"></span>
+    </div>
+
+    <div id="feed-sheet-layer" class="feed-sheet-layer" hidden>
+      <div class="feed-sheet-backdrop" data-sheet-close="1"></div>
+      <section class="feed-sheet" role="dialog" aria-modal="true" aria-label="沉浸刷词面板">
+        <div class="feed-sheet-grip" aria-hidden="true"></div>
+        <button id="feed-sheet-close" class="feed-sheet-close" type="button" title="关闭 (Esc)" aria-label="关闭">✕</button>
+        <div id="feed-sheet-body" class="feed-sheet-body"></div>
+      </section>
+    </div>
+  </main>
+
   <!-- ======== 刷词快速修改面板 ======== -->
   <div id="quick-mask" class="quick-mask" hidden>
     <div class="quick-box" role="dialog" aria-modal="true">
@@ -207,6 +347,7 @@
       </div>
       <div class="manage-toolbar">
         <input id="wl-search" type="search" placeholder="搜索单词 / 词义…">
+        <button id="wl-feed" class="ghost-btn" title="以短视频方式刷这些单词">🎬 沉浸刷 →</button>
         <button id="wl-study" class="primary-btn">刷这些单词 →</button>
       </div>
       <div class="wl-options">
@@ -275,6 +416,113 @@
 
   <!-- ======== 设置 ======== -->
   <main id="view-settings" class="view" hidden>
+    <div class="settings-save-bar">
+      <div class="ssb-main">
+        <strong>设置</strong>
+        <span id="settings-save-hint">修改后点击右侧按钮保存到当前账号</span>
+      </div>
+      <button id="settings-save" class="primary-btn" type="button">💾 保存设置</button>
+    </div>
+
+    <section class="panel settings-panel">
+      <h2>学习与复习设置</h2>
+      <p class="settings-hint">以下设置修改后会实时生效并自动暂存；也可以点击页面顶部「保存设置」按钮立即同步到当前账号。</p>
+      <div class="settings-actions">
+        <button id="settings-reset" class="ghost-btn">恢复默认学习设置</button>
+      </div>
+
+      <div class="settings-section">
+        <h3>每日目标</h3>
+        <div class="settings-grid">
+          <label class="settings-field">
+            <span class="sf-label">每日目标（复习词数）</span>
+            <input id="set-daily-goal" type="number" min="1" max="1000" step="1" inputmode="numeric" placeholder="20">
+            <span class="sf-hint">用于首页「艾宾浩斯复习计划」的进度条与「超额完成」判断，默认 20 词。</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3>刷词偏好</h3>
+        <div class="settings-grid">
+          <label class="settings-field">
+            <span class="sf-label">默认遮罩模式</span>
+            <select id="set-mask-mode">
+              <option value="both">遮词义+记忆例句（点击一起显示）</option>
+              <option value="separate">分段遮罩（分别点击）</option>
+              <option value="mem-only">只遮记忆例句</option>
+              <option value="none">全部显示</option>
+              <option value="word">遮单词（看意思回忆）</option>
+            </select>
+          </label>
+          <label class="settings-field">
+            <span class="sf-label">发音</span>
+            <select id="set-accent">
+              <option value="uk">英音（在线高清）</option>
+              <option value="us">美音（在线高清）</option>
+              <option value="sys">系统语音</option>
+            </select>
+          </label>
+        </div>
+        <div class="settings-toggles">
+          <label class="toggle"><input type="checkbox" id="set-auto-speak"> 自动朗读</label>
+          <label class="toggle"><input type="checkbox" id="set-auto-reveal"> 自动显示词义</label>
+          <label class="toggle"><input type="checkbox" id="set-auto-next-known"> 标记后自动下一个</label>
+          <label class="toggle"><input type="checkbox" id="set-shuffle"> 随机顺序</label>
+          <label class="toggle"><input type="checkbox" id="set-group-badge"> 按编组刷词</label>
+          <label class="toggle"><input type="checkbox" id="set-unknown-only"> 只刷不认识的</label>
+          <label class="toggle"><input type="checkbox" id="set-list-mask"> 列表遮挡词义</label>
+          <label class="toggle"><input type="checkbox" id="set-list-group"> 列表按 Unit 分组</label>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3>沉浸刷词</h3>
+        <div class="settings-toggles">
+          <label class="toggle"><input type="checkbox" id="set-feed-auto-speak"> 切卡自动朗读</label>
+          <label class="toggle"><input type="checkbox" id="set-feed-auto-judge"> 停留时长自动判定熟悉度</label>
+          <label class="toggle"><input type="checkbox" id="set-feed-mask"> 先隐藏词义（主动回忆）</label>
+          <label class="toggle"><input type="checkbox" id="set-feed-invert"> 反转滑动方向（下滑下一个）</label>
+        </div>
+        <div class="settings-grid">
+          <label class="settings-field">
+            <span class="sf-label">认识判定阈值（秒）</span>
+            <input id="set-feed-known" type="number" min="0.5" max="5" step="0.1" inputmode="decimal" placeholder="1.2">
+            <span class="sf-hint">停留不超过该时长记为「认识」，默认 1.2 秒。</span>
+          </label>
+          <label class="settings-field">
+            <span class="sf-label">不认识判定阈值（秒）</span>
+            <input id="set-feed-unknown" type="number" min="1" max="12" step="0.1" inputmode="decimal" placeholder="4.0">
+            <span class="sf-hint">停留不少于该时长记为「不认识」，默认 4.0 秒；需比认识阈值至少大 0.5 秒。</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel settings-panel">
+      <h2>账号安全 · 修改密码</h2>
+      <p class="settings-hint">管理员与普通用户均可自行修改密码；修改前需要校验当前密码，新密码至少 6 位。修改成功后当前设备保持登录，其他设备上的登录会话会失效。</p>
+      <form id="pwd-form" class="settings-grid pwd-grid" autocomplete="off">
+        <label class="settings-field">
+          <span class="sf-label">当前密码</span>
+          <input id="pwd-old" type="password" autocomplete="current-password" required placeholder="输入当前使用的密码">
+        </label>
+        <label class="settings-field">
+          <span class="sf-label">新密码</span>
+          <input id="pwd-new" type="password" autocomplete="new-password" minlength="6" required placeholder="至少 6 位">
+        </label>
+        <label class="settings-field">
+          <span class="sf-label">确认新密码</span>
+          <input id="pwd-confirm" type="password" autocomplete="new-password" minlength="6" required placeholder="再次输入新密码">
+        </label>
+        <div class="pwd-actions">
+          <button id="pwd-submit" class="primary-btn" type="submit">修改密码</button>
+          <span id="pwd-msg" class="pwd-msg" role="status"></span>
+        </div>
+      </form>
+      <p class="settings-hint pwd-tip">提示：若管理员通过环境变量 WORDS_ADMIN_PASSWORD 启动服务，重启后 root 密码会以该环境变量为准。</p>
+    </section>
+
     <section class="panel settings-panel">
       <h2>按键设置</h2>
       <p class="settings-hint">点击「修改」后按下新按键即可绑定；<kbd>Esc</kbd> 取消捕获。弹窗内的 <kbd>Esc</kbd> / <kbd>回车</kbd> 为固定操作，不在此配置。</p>
@@ -295,6 +543,8 @@
     <div id="reading-root"></div>
   </main>
 
+  </div><!-- /.app-main -->
+
   <!-- ======== 编辑弹窗 ======== -->
   <div id="modal-mask" class="modal-mask" hidden>
     <div class="modal">
@@ -313,12 +563,32 @@
     </div>
   </div>
 
+  <!-- ======== 艾宾浩斯复习面板 ======== -->
+  <div id="eb-modal" class="modal-mask eb-modal-mask" hidden>
+    <div class="modal eb-modal-box" role="dialog" aria-modal="true" aria-label="艾宾浩斯抗遗忘复习">
+      <div class="modal-head">
+        <h3>🧠 艾宾浩斯抗遗忘复习</h3>
+        <button id="eb-close" class="icon-btn" type="button" title="关闭" aria-label="关闭">✕</button>
+      </div>
+      <div id="eb-body" class="modal-body eb-body"></div>
+      <div class="modal-foot eb-foot">
+        <button id="eb-start-feed" class="primary-btn" type="button">🎬 沉浸刷一遍</button>
+        <button id="eb-start-study" class="ghost-btn" type="button">📖 传统刷一遍</button>
+        <span class="flex-space"></span>
+        <button id="eb-cancel" class="ghost-btn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 </div>
-<script src="nav-guard.js"></script>
-<script src="auth.js"></script>
-<script src="games.js"></script>
-<script src="reading.js"></script>
-<script src="app.js"></script>
+<script src="js/pwa.js?v=20261216c"></script>
+<script src="js/nav-guard.js?v=20261216c"></script>
+<script src="js/auth.js?v=20261216c"></script>
+<script src="js/games.js?v=20261216c"></script>
+<script src="js/reading.js?v=20261216c"></script>
+<script src="js/ebbinghaus.js?v=20261216c"></script>
+<script src="js/feed.js?v=20261216c"></script>
+<script src="js/app.js?v=20261216c"></script>
 </body>
 </html>

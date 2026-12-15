@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>登录 · 刷单词</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f0556e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="刷单词">
 <style>
   :root { --bg:#eef0f6; --panel:#fff; --ink:#1b1f2e; --muted:#6a7186; --line:#e4e7f0; --brand:#f0556e; --brand-2:#ff8a9b; --ok:#22a06b; --bad:#e25555; }
   @media (prefers-color-scheme: dark) { :root { --bg:#11131a; --panel:#1c1f2a; --ink:#eceef6; --muted:#9aa2b8; --line:#2a2f40; --brand:#ff6b83; --brand-2:#ff93a5; --ok:#43c98f; --bad:#f07373; } }
@@ -57,7 +64,8 @@
   <p id="msg" class="msg"></p>
   <p class="hint">新注册的账号默认为「待授权」，需管理员批准后才能登录；未获授权时只能停留在本页面。</p>
 </div>
-<script src="nav-guard.js"></script>
+<script src="js/nav-guard.js?v=20261216c"></script>
+<script src="js/pwa.js?v=20261216c"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const msg = $('#msg');

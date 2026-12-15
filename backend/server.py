@@ -10,6 +10,7 @@
 用法: python3 server.py [端口]   默认 8765；WORDS_HOST 可覆盖监听地址（默认 0.0.0.0）
 接口:
   GET  /api/words   读取词库
+  GET  /api/quotes  读取 365 条每日激情语录（数据库 quotes 表）
   GET  /api/state   读取应用状态(进度/收藏/设置/游戏记录/文章)
   POST /api/state   保存应用状态  body: 状态对象(与现有合并)
   POST /api/save    批量保存词条修改  body: {"changes":[{"id":1,"patch":{...}}]}
@@ -23,14 +24,14 @@
   POST /api/import.xlsx 从 Excel(.xlsx) 导入/更新词库 (body: 原始 xlsx 字节)
   鉴权接口位于 backend/auth.py（/api/auth/*）
 """
-import json, os, re, sys, urllib.error, io, zipfile, sqlite3, gzip
+import json, os, re, sys, urllib.error, io, zipfile, sqlite3, gzip, hashlib
 import xml.etree.ElementTree as ET
 import urllib.request, urllib.parse
 import socket
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
-from .db import APP_DIR, SEED_DB, db_conn
+from .db import APP_DIR, SEED_DB, DATA_DIR, db_conn
 from .auth import ADMIN_USERNAME, ADMIN_PASSWORD, init_auth_tables, AuthHandlerMixin
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
@@ -40,6 +41,7 @@ DEEPSEEK_MODEL = os.environ.get('DEEPSEEK_MODEL', 'deepseek-chat')
 DEEPSEEK_TIMEOUT = 90
 MAX_AI_WORDS = 300
 GZIP_MIN_SIZE = 1024
+QUOTES_FILE = os.path.join(DATA_DIR, 'quotes.json')
 
 
 # 词库结构化列: (字段名, SQL 类型) —— 数组字段用 JSON 文本列保存
@@ -159,6 +161,35 @@ def renumber_seq(con, key=None):
                 con.execute('UPDATE words SET seq=? WHERE id=?', (i, item['id']))
 
 
+def _seed_quotes(con):
+    """把 data/quotes.json 中的 365 条每日激情语录同步到数据库 quotes 表。"""
+    try:
+        if not os.path.exists(QUOTES_FILE):
+            return
+        raw = open(QUOTES_FILE, 'rb').read()
+        digest = hashlib.sha1(raw).hexdigest()
+        cur = con.execute("SELECT value FROM meta WHERE key='quotes_hash'").fetchone()
+        if cur and cur['value'] == digest:
+            return
+        data = json.loads(raw.decode('utf-8'))
+        quotes = [str(q).strip() for q in (data.get('quotes') or []) if str(q).strip()]
+        if not quotes:
+            return
+        con.execute('DELETE FROM quotes')
+        con.executemany('INSERT INTO quotes(id, text) VALUES(?, ?)',
+                        [(i + 1, q) for i, q in enumerate(quotes)])
+        con.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)', ('quotes_hash', digest))
+    except (OSError, ValueError, TypeError):
+        pass
+
+
+def load_quotes():
+    """读取每日激情语录（按 id 顺序返回文本列表）。"""
+    with db_conn() as con:
+        rows = con.execute('SELECT text FROM quotes ORDER BY id').fetchall()
+    return [r['text'] for r in rows]
+
+
 def init_db():
     """建结构化表；首次运行时从纯净词库 words.db 导入。"""
     with db_conn() as con:
@@ -166,6 +197,7 @@ def init_db():
         con.execute('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
         con.execute(f'CREATE TABLE IF NOT EXISTS words ({WORD_COLS_SQL})')
         con.execute('CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)')
+        con.execute('CREATE TABLE IF NOT EXISTS quotes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)')
         # 旧版兼容: words 表仍是 (id,data) 两列 -> 迁移到结构化
         cols = [r['name'] for r in con.execute('PRAGMA table_info(words)')]
         if cols == ['id', 'data']:
@@ -184,6 +216,7 @@ def init_db():
         con.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_words_id ON words(id)')
         renumber_seq(con)
         con.execute('INSERT OR IGNORE INTO state(id,data) VALUES(1,?)', ('{}',))
+        _seed_quotes(con)
         init_auth_tables(con)
 
 
@@ -691,10 +724,12 @@ class Handler(AuthHandlerMixin, SimpleHTTPRequestHandler):
         pass  # 静默日志
 
     def end_headers(self):
-        if self._no_store or self.path.startswith('/api/'):
+        path = (getattr(self, 'path', '') or '').split('?', 1)[0]
+        if self._no_store or path.startswith('/api/') or path == '/' or path.endswith(('.html', '.js', '.css')):
+            # 页面与前端脚本/样式禁用缓存，避免修复后手机浏览器仍使用旧版本
             self.send_header('Cache-Control', 'no-store')
         else:
-            self.send_header('Cache-Control', 'public, max-age=86400')
+            self.send_header('Cache-Control', 'no-cache')
         if self._gzip:
             self.send_header('Content-Encoding', 'gzip')
             self.send_header('Vary', 'Accept-Encoding')
@@ -710,15 +745,29 @@ class Handler(AuthHandlerMixin, SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, obj, status=200, headers=None):
-        body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+    def _json(self, obj, status=200, headers=None, etag=False):
+        raw = json.dumps(obj, ensure_ascii=False).encode('utf-8')
         self._no_store = True
+        etag_val = None
+        if etag:
+            # 供 PWA Service Worker 条件请求复用：内容未变返回 304，避免重复下载大词库
+            etag_val = '"' + hashlib.sha1(raw).hexdigest()[:20] + '"'
+            inm = self.headers.get('If-None-Match') or ''
+            if any(x.strip() == etag_val for x in inm.split(',')):
+                self.send_response(304)
+                self.send_header('ETag', etag_val)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+        body = raw
         if len(body) >= GZIP_MIN_SIZE and 'gzip' in (self.headers.get('Accept-Encoding') or ''):
             body = gzip.compress(body, compresslevel=5)
             self._gzip = True
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
+        if etag_val:
+            self.send_header('ETag', etag_val)
         for h, v in (headers or []):
             self.send_header(h, v)
         self.end_headers()
@@ -751,7 +800,7 @@ class Handler(AuthHandlerMixin, SimpleHTTPRequestHandler):
                 self._redirect('/')
                 return
             return super().do_GET()
-        if path.endswith(('.js', '.css', '.svg', '.ico', '.png', '.jpg', '.woff', '.woff2')):
+        if path.endswith(('.js', '.css', '.svg', '.ico', '.png', '.jpg', '.woff', '.woff2', '.webmanifest')):
             return super().do_GET()
         user = self._current_user()
         if path.startswith('/api/'):
@@ -763,7 +812,7 @@ class Handler(AuthHandlerMixin, SimpleHTTPRequestHandler):
             return
         if path == '/api/words':
             try:
-                self._json(load_data())
+                self._json(load_data(), etag=True)
             except Exception as e:
                 self._json({'error': str(e)}, 500)
             return
@@ -772,9 +821,15 @@ class Handler(AuthHandlerMixin, SimpleHTTPRequestHandler):
                 n = con.execute('SELECT COUNT(*) FROM words').fetchone()[0]
             self._json({'ok': True, 'words': n > 0, 'storage': 'sqlite'})
             return
+        if path == '/api/quotes':
+            try:
+                self._json({'ok': True, 'quotes': load_quotes()}, etag=True)
+            except Exception as e:
+                self._json({'ok': False, 'error': str(e)}, 500)
+            return
         if path == '/api/state':
             try:
-                self._json(load_state())
+                self._json(load_state(), etag=True)
             except Exception as e:
                 self._json({'error': str(e)}, 500)
             return
@@ -996,9 +1051,7 @@ def main():
     print(f'✓ 刷单词服务已启动: http://localhost:{PORT}/login.html')
     print(f'  管理员账号: {ADMIN_USERNAME}（密码来自 WORDS_ADMIN_PASSWORD 或内置默认值）')
     if HOST in ('0.0.0.0', ''):
-        ip = lan_ip()
-        if ip:
-            print(f'  同一 WiFi 下可用: http://{ip}:{PORT}/login.html')
+        print(f'  同一 WiFi 下可用: http://192.168.0.102:{PORT}/login.html')
     print('  按 Ctrl+C 停止')
     try:
         srv.serve_forever()
